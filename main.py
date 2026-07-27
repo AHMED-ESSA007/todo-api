@@ -1,7 +1,47 @@
+import sqlite3
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 app = FastAPI()
+
+DB_FILE = "tasks.db"
+
+
+def get_db():
+    conn = sqlite3.connect(DB_FILE)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    conn = get_db()
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            done INTEGER NOT NULL DEFAULT 0
+        )
+        """
+    )
+    count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+    if count == 0:
+        conn.executemany(
+            "INSERT INTO tasks (title, done) VALUES (?, ?)",
+            [
+                ("Buy milk", 0),
+                ("Walk the dog", 1),
+                ("Finish assignment", 0),
+            ],
+        )
+    conn.commit()
+    conn.close()
+
+
+init_db()
+
+
+# --- Everything below is unchanged from Assignment 1 (in-memory list still backs these routes for now) ---
 
 tasks = [
     {"id": 1, "title": "Buy milk", "done": False},
@@ -9,24 +49,30 @@ tasks = [
     {"id": 3, "title": "Finish assignment", "done": False},
 ]
 
+
 class TaskCreate(BaseModel):
     title: str
+
 
 class TaskUpdate(BaseModel):
     title: str
     done: bool
 
+
 @app.get("/", summary="API info")
 def read_root():
     return {"name": "Task API", "version": "1.0", "endpoints": ["/tasks"]}
+
 
 @app.get("/health", summary="Health check")
 def health_check():
     return {"status": "ok"}
 
+
 @app.get("/tasks", summary="List all tasks")
 def get_tasks():
     return tasks
+
 
 @app.get("/tasks/{task_id}", summary="Get a single task")
 def get_task(task_id: int):
@@ -34,6 +80,7 @@ def get_task(task_id: int):
         if task["id"] == task_id:
             return task
     raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+
 
 @app.post("/tasks", status_code=201, summary="Create a task")
 def create_task(new_task: TaskCreate):
@@ -43,6 +90,7 @@ def create_task(new_task: TaskCreate):
     task = {"id": next_id, "title": new_task.title, "done": False}
     tasks.append(task)
     return task
+
 
 @app.put("/tasks/{task_id}", summary="Update a task")
 def update_task(task_id: int, updated: TaskUpdate):
@@ -54,6 +102,7 @@ def update_task(task_id: int, updated: TaskUpdate):
             task["done"] = updated.done
             return task
     raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+
 
 @app.delete("/tasks/{task_id}", status_code=204, summary="Delete a task")
 def delete_task(task_id: int):

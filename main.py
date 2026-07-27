@@ -41,15 +41,6 @@ def init_db():
 init_db()
 
 
-# --- POST/PUT/DELETE are still on this in-memory list for now — Stage 2/3 will remove it ---
-
-tasks = [
-    {"id": 1, "title": "Buy milk", "done": False},
-    {"id": 2, "title": "Walk the dog", "done": True},
-    {"id": 3, "title": "Finish assignment", "done": False},
-]
-
-
 class TaskCreate(BaseModel):
     title: str
 
@@ -106,18 +97,25 @@ def create_task(new_task: TaskCreate):
 def update_task(task_id: int, updated: TaskUpdate):
     if not updated.title.strip():
         raise HTTPException(status_code=400, detail="Title cannot be empty")
-    for task in tasks:
-        if task["id"] == task_id:
-            task["title"] = updated.title
-            task["done"] = updated.done
-            return task
-    raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+    conn = get_db()
+    cur = conn.execute(
+        "UPDATE tasks SET title = ?, done = ? WHERE id = ?",
+        (updated.title, int(updated.done), task_id),
+    )
+    conn.commit()
+    if cur.rowcount == 0:
+        conn.close()
+        raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+    row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    conn.close()
+    return dict(row)
 
 
 @app.delete("/tasks/{task_id}", status_code=204, summary="Delete a task")
 def delete_task(task_id: int):
-    for i, task in enumerate(tasks):
-        if task["id"] == task_id:
-            tasks.pop(i)
-            return
-    raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+    conn = get_db()
+    cur = conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    conn.commit()
+    conn.close()
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=404, detail=f"Task {task_id} not found")

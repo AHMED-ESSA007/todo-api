@@ -41,7 +41,7 @@ def init_db():
 init_db()
 
 
-# --- Everything below is unchanged from Assignment 1 (in-memory list still backs these routes for now) ---
+# --- POST/PUT/DELETE are still on this in-memory list for now — Stage 2/3 will remove it ---
 
 tasks = [
     {"id": 1, "title": "Buy milk", "done": False},
@@ -71,15 +71,20 @@ def health_check():
 
 @app.get("/tasks", summary="List all tasks")
 def get_tasks():
-    return tasks
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM tasks").fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
 
 
 @app.get("/tasks/{task_id}", summary="Get a single task")
 def get_task(task_id: int):
-    for task in tasks:
-        if task["id"] == task_id:
-            return task
-    raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+    conn = get_db()
+    row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    conn.close()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+    return dict(row)
 
 
 @app.post("/tasks", status_code=201, summary="Create a task")

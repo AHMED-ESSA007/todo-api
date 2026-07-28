@@ -1,18 +1,12 @@
 import sqlite3
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-
 app = FastAPI()
-
 DB_FILE = "tasks.db"
-
-
 def get_db():
     conn = sqlite3.connect(DB_FILE)
     conn.row_factory = sqlite3.Row
     return conn
-
-
 def init_db():
     conn = get_db()
     conn.execute(
@@ -36,11 +30,7 @@ def init_db():
         )
     conn.commit()
     conn.close()
-
-
 init_db()
-
-
 class TaskCreate(BaseModel):
     title: str
 
@@ -76,8 +66,6 @@ def get_task(task_id: int):
     if row is None:
         raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
     return dict(row)
-
-
 @app.post("/tasks", status_code=201, summary="Create a task")
 def create_task(new_task: TaskCreate):
     if not new_task.title.strip():
@@ -91,8 +79,6 @@ def create_task(new_task: TaskCreate):
     row = conn.execute("SELECT * FROM tasks WHERE id = ?", (new_id,)).fetchone()
     conn.close()
     return dict(row)
-
-
 @app.put("/tasks/{task_id}", summary="Update a task")
 def update_task(task_id: int, updated: TaskUpdate):
     if not updated.title.strip():
